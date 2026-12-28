@@ -1,4 +1,4 @@
-# QASER TECH
+# قصر التقنيات | QASR AL-TAQANIYAT
 
 موقع لابتوبات يقرأ منتجاته من ملف Excel.
 

@@ -178,7 +178,7 @@ admin.put('/settings', express.json(), (req, res) => {
   for (const k of Object.keys(settings)) if (typeof req.body[k] === 'string') settings[k] = req.body[k].trim().slice(0, 300);
   settings.whatsapp = tidy('', settings.whatsapp).replace(/\D/g, '').replace(/^00/, '');
   for (const k of ['instagram', 'facebook']) if (settings[k] && !/^https?:\/\//i.test(settings[k])) settings[k] = 'https://' + settings[k].replace(/^\/+/, '');
-  if (settings.whatsapp && (settings.whatsapp.startsWith('0') || settings.whatsapp.length < 9)) return res.status(400).json({ error: 'اكتب رقم الواتساب مع رمز الدولة، مثال: 9627XXXXXXXX' });
+  if (settings.whatsapp && (settings.whatsapp.startsWith('0') || settings.whatsapp.length < 9)) return res.status(400).json({ error: 'اكتب رقم الواتساب مع رمز الدولة، مثال: 9647XXXXXXXXX' });
   store.save({ ...s, settings });
   res.json(settings);
 });
@@ -207,7 +207,7 @@ const shell = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
 function page(req, res) {
   const s = store.get();
   const p = req.params.id && s.products.find((x) => x.id === req.params.id && !x.hidden);
-  const title = p ? `${p.brand} ${p.model} | QASER TECH` : 'QASER TECH | شركة قصر التقنيات';
+  const title = p ? `${p.brand} ${p.model} | قصر التقنيات` : 'قصر التقنيات | QASR AL-TAQANIYAT';
   const desc = p ? [p.cpu, p.ram, p.storage, p.gpu, p.price && `${p.price} ${s.settings.currency}`].filter(Boolean).join(' · ') : (s.settings.taglineAr || 'كل اللابتوبات المتوفرة لدينا بمواصفاتها وأسعارها.');
   const img = p && p.image ? (p.image.startsWith('/') ? `${req.protocol}://${req.get('host')}${p.image}` : p.image) : '';
   const meta = `<title>${html(title)}</title>\n<meta name="description" content="${html(desc)}">\n<meta property="og:title" content="${html(title)}">\n<meta property="og:description" content="${html(desc)}">${img ? `\n<meta property="og:image" content="${html(img)}">` : ''}`;

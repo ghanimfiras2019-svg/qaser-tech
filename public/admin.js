@@ -23,11 +23,11 @@ const reload = async () => { S = await api('GET', '/state'); draw(); };
 
 function login(setup) {
   S = null; if (dlg.open) dlg.close();
-  app.innerHTML = `<form class="login" id="login"><span class="logo">QASER TECH</span><h1>${setup ? 'أهلاً بك' : 'لوحة التحكم'}</h1><label class="field">${setup ? 'اختر كلمة سر للوحة التحكم' : 'كلمة السر'}<input type="password" name="password" required autofocus${setup ? ' minlength="6" data-setup' : ''} autocomplete="${setup ? 'new' : 'current'}-password" dir="ltr">${setup ? '<small>6 أحرف أو أكثر. احفظها، ستدخل بها في المرات القادمة.</small>' : ''}</label><p class="err" id="lerr" role="alert"></p><button class="btn primary">${setup ? 'ابدأ' : 'دخول'}</button></form>`;
+  app.innerHTML = `<form class="login" id="login"><span class="logo"><img src="/img/mark.webp" alt="" width="36" height="36">قصر التقنيات</span><h1>${setup ? 'أهلاً بك' : 'لوحة التحكم'}</h1><label class="field">${setup ? 'اختر كلمة سر للوحة التحكم' : 'كلمة السر'}<input type="password" name="password" required autofocus${setup ? ' minlength="6" data-setup' : ''} autocomplete="${setup ? 'new' : 'current'}-password" dir="ltr">${setup ? '<small>6 أحرف أو أكثر. احفظها، ستدخل بها في المرات القادمة.</small>' : ''}</label><p class="err" id="lerr" role="alert"></p><button class="btn primary">${setup ? 'ابدأ' : 'دخول'}</button></form>`;
 }
 const TABS = [['import', 'رفع ملف Excel'], ['products', 'اللابتوبات'], ['photos', 'الصور'], ['settings', 'معلومات المتجر']];
 function draw() {
-  app.innerHTML = `<header class="top"><div class="wrap"><a class="logo" href="/">QASER TECH</a><div class="top-end"><a class="ghost" href="/" target="_blank">افتح الموقع</a><button class="ghost" data-a="logout">خروج</button></div></div></header>
+  app.innerHTML = `<header class="top"><div class="wrap"><a class="logo" href="/"><img src="/img/mark.webp" alt="" width="36" height="36">قصر التقنيات</a><div class="top-end"><a class="ghost" href="/" target="_blank">افتح الموقع</a><button class="ghost" data-a="logout">خروج</button></div></div></header>
 <div class="wrap"><div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}${k === 'products' ? ` (${S.products.length})` : ''}</button>`).join('')}</div><div class="panel" id="panel"></div></div>`;
   ({ import: P ? drawPreview : drawImport, products: drawProducts, photos: drawPhotos, settings: drawSettings })[tab]();
 }
@@ -100,9 +100,9 @@ ${H.hasKey && !H.running && none.some((m) => !m.off) ? '<button class="btn prima
 }
 
 /* ---------- settings ---------- */
-const SET = [['whatsapp', 'رقم الواتساب', 'مع رمز الدولة، مثال: 9627XXXXXXXX. بدونه لا يظهر زر الطلب.'], ['phone', 'رقم الهاتف'], ['currency', 'العملة', 'كما تظهر بجانب السعر، مثال: د.أ أو $'], ['email', 'البريد الإلكتروني'], ['address', 'العنوان'], ['hours', 'ساعات العمل'], ['instagram', 'رابط Instagram'], ['facebook', 'رابط Facebook'], ['taglineAr', 'جملة تعريفية بالعربية'], ['taglineEn', 'جملة تعريفية بالإنجليزية']];
+const SET = [['whatsapp', 'رقم الواتساب', 'مع رمز الدولة، مثال: 9647XXXXXXXXX. بدونه يفتح زر الطلب صفحتكم على فيسبوك.'], ['phone', 'رقم الهاتف'], ['currency', 'العملة', 'كما تظهر بجانب السعر، مثال: د.أ أو $'], ['email', 'البريد الإلكتروني'], ['address', 'العنوان'], ['addressEn', 'العنوان بالإنجليزية'], ['hours', 'ساعات العمل'], ['warrantyDays', 'أيام الضمان', 'رقم فقط، مثال: 10'], ['instagram', 'رابط Instagram'], ['facebook', 'رابط Facebook'], ['taglineAr', 'جملة تعريفية بالعربية'], ['taglineEn', 'جملة تعريفية بالإنجليزية']];
 function drawSettings() {
-  $('#panel').innerHTML = `<h1>معلومات المتجر</h1><p class="lead">تظهر في أعلى الموقع وأسفله. اترك أي خانة فارغة لإخفائها.</p><form id="set"><div class="form">${SET.map(([k, l, h]) => `<label class="field">${l}<input name="${k}" value="${esc(S.settings[k])}" dir="auto">${h ? `<small>${h}</small>` : ''}</label>`).join('')}</div><div class="row"><button class="btn primary">حفظ</button></div></form>`;
+  $('#panel').innerHTML = `<h1>معلومات المتجر</h1><p class="lead">تظهر في أعلى الموقع وأسفله. اترك أي خانة فارغة لإخفائها.</p><form id="set"><div class="form">${SET.map(([k, l, h]) => `<label class="field">${l}<input name="${k}" value="${esc(S.settings[k] ?? '')}" dir="auto">${h ? `<small>${h}</small>` : ''}</label>`).join('')}</div><div class="row"><button class="btn primary">حفظ</button></div></form>`;
 }
 
 /* ---------- events ---------- */

@@ -4,10 +4,11 @@ import seed from './seed.json';
 import fieldsLib from '../lib/fields.js';
 import normalize from '../lib/normalize.js';
 import keys from '../lib/keys.js';
+import shop from '../lib/settings.js';
 import photoRank from '../lib/photo-rank.js';
 
 const { FIELDS, FIELD_IDS } = fieldsLib, { derive, tidy, parsePrice, parseStock } = normalize, { keyOf, idOf } = keys, { rank, queryOf } = photoRank;
-const SETTINGS = { whatsapp: '', phone: '', email: '', address: '', hours: '', instagram: '', facebook: '', currency: '$', taglineAr: '', taglineEn: '' };
+const { SETTINGS, complete } = shop;
 const fields = FIELDS.map(({ id, ar, en }) => ({ id, ar, en }));
 const DAY = 864e5;
 
@@ -37,6 +38,12 @@ async function row(db, k, cols = 'v, ver') {
 }
 const get = async (db, k) => (await row(db, k))?.v ?? '';
 const set = (db, k, v) => db.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind(k, v).run();
+// What visitors get, ready-made. The first read after an update fills in shop details that did not exist before.
+async function catalog(db) {
+  const { pub } = await row(db, 'state', 'pub');
+  if (pub.includes('"warrantyDays"')) return pub;
+  return publish(await change(db, (s) => ({ ...s, settings: complete(s.settings) })));
+}
 const state = async (db) => JSON.parse(await get(db, 'state'));
 // Photos arrive in the background while the owner edits, so a write only lands on the version it was based on.
 async function change(db, fn) {
@@ -241,7 +248,7 @@ async function admin(req, env, ctx, url) {
   if (!(await signedIn(req, env))) throw new Fail(401, 'سجّل الدخول أولاً', { login: true, setup: !(await passwordDigest(env)) });
   const work = () => ctx.waitUntil(tick(env).catch((e) => console.error(e)));
 
-  if (is('GET', '/state')) { const s = await state(db); return json({ ...s, sample: false, fields, canUndo: !!(await get(db, 'previous')) }); }
+  if (is('GET', '/state')) { const s = await state(db); return json({ ...s, settings: complete(s.settings), sample: false, fields, canUndo: !!(await get(db, 'previous')) }); }
   if (is('GET', '/template.xlsx')) { const r = await env.ASSETS.fetch(new URL('/template.xlsx', url)); return new Response(r.body, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="qaser-tech-template.xlsx"' } }); }
   if (is('POST', '/images')) { const image = await saveImage(env, await body(req, 1e7)); if (!image) throw new Fail(400, 'الصورة يجب أن تكون JPG أو PNG أو WebP'); return json({ image }); }
   if (is('POST', '/import')) { const r = await importFile(env, await readJson(req)); work(); return json(r); }
@@ -252,11 +259,11 @@ async function admin(req, env, ctx, url) {
   if (is('PUT', '/settings')) {
     const b = await readJson(req);
     return json((await change(db, (s) => {
-      const n = { ...s.settings };
+      const n = complete(s.settings);
       for (const k of Object.keys(SETTINGS)) if (typeof b[k] === 'string') n[k] = b[k].trim().slice(0, 300);
       n.whatsapp = tidy('', n.whatsapp).replace(/\D/g, '').replace(/^00/, '');
       for (const k of ['instagram', 'facebook']) if (n[k] && !/^https?:\/\//i.test(n[k])) n[k] = 'https://' + n[k].replace(/^\/+/, '');
-      if (n.whatsapp && (n.whatsapp.startsWith('0') || n.whatsapp.length < 9)) throw new Fail(400, 'اكتب رقم الواتساب مع رمز الدولة، مثال: 9627XXXXXXXX');
+      if (n.whatsapp && (n.whatsapp.startsWith('0') || n.whatsapp.length < 9)) throw new Fail(400, 'اكتب رقم الواتساب مع رمز الدولة، مثال: 9647XXXXXXXXX');
       return { ...s, settings: n };
     })).settings);
   }
@@ -298,8 +305,8 @@ async function admin(req, env, ctx, url) {
 const html = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 async function page(env, url) {
   const shell = await (await env.ASSETS.fetch(new URL('/index.html', url))).text(), id = url.pathname.startsWith('/laptop/') ? url.pathname.split('/')[2] : '';
-  const c = JSON.parse((await row(env.DB, 'state', 'pub')).pub), p = id && c.products.find((x) => x.id === id);
-  const title = p ? `${p.brand} ${p.model} | QASER TECH` : 'QASER TECH | شركة قصر التقنيات';
+  const c = JSON.parse(await catalog(env.DB)), p = id && c.products.find((x) => x.id === id);
+  const title = p ? `${p.brand} ${p.model} | قصر التقنيات` : 'قصر التقنيات | QASR AL-TAQANIYAT';
   const desc = p ? [p.cpu, p.ram, p.storage, p.gpu, p.price && `${p.price} ${c.settings.currency}`].filter(Boolean).join(' · ') : (c.settings.taglineAr || 'كل اللابتوبات المتوفرة لدينا بمواصفاتها وأسعارها.');
   const img = p && p.image ? new URL(p.image, url).href : '';
   const meta = `<title>${html(title)}</title>\n<meta name="description" content="${html(desc)}">\n<meta property="og:title" content="${html(title)}">\n<meta property="og:description" content="${html(desc)}">${img ? `\n<meta property="og:image" content="${html(img)}">` : ''}`;
@@ -308,7 +315,7 @@ async function page(env, url) {
 async function route(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname;
   if (path.startsWith('/api/admin/')) return admin(req, env, ctx, url);
-  if (path === '/api/catalog') return json((await row(env.DB, 'state', 'pub')).pub, 200, { 'Cache-Control': 'no-cache' });
+  if (path === '/api/catalog') return json(await catalog(env.DB), 200, { 'Cache-Control': 'no-cache' });
   if (path.startsWith('/api/')) throw new Fail(404, 'غير موجود');
   if (path.startsWith('/uploads/')) {
     const name = path.slice(9), ext = name.split('.').pop();

@@ -96,10 +96,16 @@ test('refuses bad files, pictures and numbers with a clear message', async () =>
   assert.equal((await call('PUT', '/api/admin/settings', { whatsapp: '0791234567' })).status, 400);
   assert.equal((await call('PUT', '/api/admin/settings', { whatsapp: '+962 79 123 4567' })).json.whatsapp, '962791234567');
 });
+test('shop details fill old blanks once; what the owner clears stays cleared', () => {
+  const { SETTINGS, complete } = require('../lib/settings');
+  const old = complete({ whatsapp: '9647700000000', address: '', taglineAr: '', currency: 'IQD' });
+  assert.deepEqual([old.whatsapp, old.currency, old.address, old.warrantyDays], ['9647700000000', 'IQD', SETTINGS.address, '10']);
+  assert.equal(complete({ ...old, address: '' }).address, '');
+});
 test('laptop page has its own title, escaped; private files are not served', async () => {
   const p = (await call('POST', '/api/admin/products', { brand: 'X', model: '<img src=x>', price: '5' })).json;
   const html = await (await fetch(base + '/laptop/' + p.id)).text();
-  assert.match(html, /<title>X &lt;img src=x&gt; \| QASER TECH<\/title>/);
+  assert.match(html, /<title>X &lt;img src=x&gt; \| قصر التقنيات<\/title>/);
   assert.equal((await fetch(base + '/laptop/none')).status, 404);
   assert.doesNotMatch(await (await fetch(base + '/data/session-secret.txt')).text(), /^[0-9a-f]{64}$/);
 });

@@ -34,11 +34,16 @@ test.before(async () => {
 });
 test.after(() => { process.kill(-dev.pid, 'SIGKILL'); stub.close(); });
 
+test('shows the shop details, logo and phone icon', async () => {
+  const c = await (await fetch(base + '/api/catalog')).json();
+  assert.match(c.settings.address, /الموصل/); assert.match(c.settings.facebook, /facebook\.com/); assert.equal(c.settings.warrantyDays, '10');
+  for (const f of ['/img/ring.webp', '/img/logo.webp', '/manifest.webmanifest']) assert.equal((await fetch(base + f, { redirect: 'manual' })).status, 200, f);
+});
 test('opens with the shop price list; pages have titles', async () => {
   const c = (await call('GET', '/api/catalog')).json;
   assert.equal(c.products.length, 158); assert.ok(!('key' in c.products[0]));
   const p = c.products.find((x) => x.model === 'Precision 7560');
-  const h = await fetch(`${base}/laptop/${p.id}`); assert.equal(h.status, 200); assert.match(await h.text(), /<title>Dell Precision 7560 \| QASER TECH/);
+  const h = await fetch(`${base}/laptop/${p.id}`); assert.equal(h.status, 200); assert.match(await h.text(), /<title>Dell Precision 7560 \| قصر التقنيات/);
   assert.equal((await fetch(base + '/laptop/none')).status, 404);
   assert.match(h.headers.get('content-security-policy'), /default-src 'self'/);
 });
