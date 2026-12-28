@@ -154,24 +154,41 @@ async function overview(env) {
 
 /* ---------- admin ---------- */
 const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
-const sign = async (env, s) => crypto.createHmac('sha256', await get(env.DB, 'session') + env.ADMIN_PASSWORD).update(s).digest('hex');
+const hmac = (k, s) => crypto.createHmac('sha256', k).update(s).digest('hex');
+// The password is chosen on the first visit to /admin. Setting ADMIN_PASSWORD in Cloudflare overrides it, for example after forgetting it.
+const digest = async (env, password) => hmac(await get(env.DB, 'session'), 'password:' + password);
+const passwordDigest = async (env) => (env.ADMIN_PASSWORD ? digest(env, env.ADMIN_PASSWORD) : get(env.DB, 'password'));
+const sign = async (env, s) => hmac(await get(env.DB, 'session') + await passwordDigest(env), s);
+async function session(env, url) {
+  const exp = String(Date.now() + 7 * DAY);
+  return json({ ok: true }, 200, { 'Set-Cookie': `qt=${exp}.${await sign(env, exp)}; Path=/; Max-Age=604800; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}` });
+}
+async function setup(req, env, url) {
+  const { password } = await readJson(req, 4096);
+  if (typeof password !== 'string' || password.length < 6) throw new Fail(400, 'اختر كلمة سر من 6 أحرف أو أكثر');
+  const taken = new Fail(409, 'كلمة السر محددة مسبقاً. حدّث الصفحة وسجّل الدخول.');
+  if (await passwordDigest(env)) throw taken;
+  const w = await env.DB.prepare('INSERT OR IGNORE INTO kv (k, v) VALUES (\'password\', ?)').bind(await digest(env, password)).run();
+  if (!w.meta.changes) throw taken;
+  return session(env, url);
+}
 async function login(req, env, url) {
-  if (!env.ADMIN_PASSWORD) throw new Fail(503, 'لم تُضبط كلمة السر بعد. أضف ADMIN_PASSWORD من إعدادات الموقع في Cloudflare.');
+  const good = await passwordDigest(env);
+  if (!good) throw new Fail(401, 'اختر كلمة سر أولاً', { login: true, setup: true });
   const { password } = await readJson(req, 4096), ip = req.headers.get('cf-connecting-ip') || '?', now = Date.now();
   await row(env.DB, 'lock');
   const t = await env.DB.prepare('SELECT n, until FROM tries WHERE ip = ?').bind(ip).first(), n = t && t.until > now ? t.n : 0;
   if (n >= 8) throw new Fail(429, 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً.');
-  if (typeof password !== 'string' || !same(password, env.ADMIN_PASSWORD)) {
+  if (typeof password !== 'string' || !same(await digest(env, password), good)) {
     await env.DB.batch([env.DB.prepare('DELETE FROM tries WHERE until < ?').bind(now), env.DB.prepare('INSERT INTO tries VALUES (?1, 1, ?2) ON CONFLICT (ip) DO UPDATE SET n = n + 1, until = ?2').bind(ip, now + 9e5)]);
     throw new Fail(401, 'كلمة السر غير صحيحة');
   }
   await env.DB.prepare('DELETE FROM tries WHERE ip = ?').bind(ip).run();
-  const exp = String(now + 7 * DAY);
-  return json({ ok: true }, 200, { 'Set-Cookie': `qt=${exp}.${await sign(env, exp)}; Path=/; Max-Age=604800; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}` });
+  return session(env, url);
 }
 async function signedIn(req, env) {
   const m = (req.headers.get('cookie') || '').match(/(?:^|;\s*)qt=(\d+)\.([0-9a-f]{64})/);
-  return !!env.ADMIN_PASSWORD && !!m && Number(m[1]) > Date.now() && same(m[2], await sign(env, m[1]));
+  return !!m && !!(await passwordDigest(env)) && Number(m[1]) > Date.now() && same(m[2], await sign(env, m[1]));
 }
 const okImage = (v) => (/^(https?:\/\/|\/uploads\/)/.test(v || '') ? String(v).slice(0, 2000) : '');
 function edit(p, b) {
@@ -217,8 +234,9 @@ async function admin(req, env, ctx, url) {
   // A custom header cannot be sent cross-site without CORS approval, so forged requests stop here.
   if (req.method !== 'GET' && req.headers.get('X-Admin') !== '1') throw new Fail(403, 'طلب غير مسموح');
   if (is('POST', '/login')) return login(req, env, url);
+  if (is('POST', '/setup')) return setup(req, env, url);
   if (is('POST', '/logout')) return json({ ok: true }, 200, { 'Set-Cookie': 'qt=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict' });
-  if (!(await signedIn(req, env))) throw new Fail(401, 'سجّل الدخول أولاً', { login: true });
+  if (!(await signedIn(req, env))) throw new Fail(401, 'سجّل الدخول أولاً', { login: true, setup: !(await passwordDigest(env)) });
   const work = () => ctx.waitUntil(tick(env).catch((e) => console.error(e)));
 
   if (is('GET', '/state')) { const s = await state(db); return json({ ...s, sample: false, fields, canUndo: !!(await get(db, 'previous')) }); }

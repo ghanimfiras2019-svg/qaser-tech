@@ -24,10 +24,12 @@ npm start
 1. ارفع المشروع إلى مستودع GitHub.
 2. افتح حساباً مجانياً في [Cloudflare](https://dash.cloudflare.com)، ثم Workers & Pages ← Create ← Import a repository، واختر المستودع.
 3. اترك اسم المشروع `qaser-tech` وأمر النشر `npx wrangler deploy`، ولا تكتب شيئاً في أمر البناء. قاعدة البيانات وتخزين الصور يُنشآن وحدهما.
-4. بعد النشر: Settings ← Variables and Secrets ← أضف **Secret** باسم `ADMIN_PASSWORD` فيه كلمة سر طويلة.
-5. افتح الرابط وأضف `/admin` في آخره، وارفع ملف اللابتوبات.
+4. افتح رابط الموقع وأضف `/admin` في آخره **مباشرة بعد النشر**، واختر كلمة سر. أول من يفتح الصفحة هو من يختارها.
+5. ارفع ملف اللابتوبات.
 
-للتجربة محلياً: `npx wrangler dev --var ADMIN_PASSWORD:test`
+نسيت كلمة السر؟ أضف Secret باسم `ADMIN_PASSWORD` من Settings ← Variables and Secrets، وستحل محلها.
+
+للتجربة محلياً: `npx wrangler dev`
 
 ## النشر على خادم Node.js (مدفوع غالباً)
 

@@ -26,7 +26,7 @@ test.before(async () => {
   }).listen(STUB);
   const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
   for (const k of Object.keys(env)) if (/_proxy$/i.test(k)) delete env[k];
-  dev = spawn(path.join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--port', PORT, '--ip', '127.0.0.1', '--persist-to', fs.mkdtempSync(path.join(os.tmpdir(), 'qtc-')), '--test-scheduled', '--var', 'ADMIN_PASSWORD:test-password', '--var', `SERPER_URL:http://127.0.0.1:${STUB}/`], { cwd: ROOT, env, detached: true });
+  dev = spawn(path.join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--port', PORT, '--ip', '127.0.0.1', '--persist-to', fs.mkdtempSync(path.join(os.tmpdir(), 'qtc-')), '--test-scheduled', '--var', `SERPER_URL:http://127.0.0.1:${STUB}/`], { cwd: ROOT, env, detached: true });
   dev.stdout.on('data', (d) => { log += d; }); dev.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 120; i++) { if (await fetch(base + '/api/catalog').then((r) => r.ok, () => false)) return; await wait(250); }
   throw new Error(log);
@@ -44,7 +44,14 @@ test('opens with the shop price list; pages have titles', async () => {
 test('admin is closed', async () => {
   for (const [m, u] of [['GET', '/state'], ['GET', '/photos'], ['POST', '/import'], ['POST', '/images'], ['PUT', '/photos/key'], ['PUT', '/settings']]) assert.equal((await call(m, '/api/admin' + u, m === 'GET' ? undefined : {})).status, 401, u);
   assert.equal((await call('GET', '/api/admin/state', undefined, { cookie: `qt=${Date.now() + 1e6}.${'a'.repeat(64)}` })).status, 401);
-  assert.equal((await call('POST', '/api/admin/login', { password: 'no' })).status, 401);
+  assert.equal((await call('GET', '/api/admin/state')).json.setup, true);
+  assert.equal((await call('POST', '/api/admin/login', { password: '' })).status, 401);
+  assert.equal((await call('POST', '/api/admin/setup', { password: 'abc' })).status, 400);
+  const { chromium } = require('playwright'), b = await chromium.launch(), p = await b.newPage();
+  await p.goto(base + '/admin'); await p.fill('[data-setup]', 'test-password'); await p.click('.login .btn'); await p.waitForSelector('#drop', { timeout: 8000 }); await b.close();
+  assert.equal((await call('POST', '/api/admin/setup', { password: 'intruder1' })).status, 409);
+  assert.equal((await call('GET', '/api/admin/state')).json.setup, false);
+  assert.equal((await call('POST', '/api/admin/login', { password: 'intruder1' })).status, 401);
   assert.equal((await call('POST', '/api/admin/login', { password: 'test-password' }, { 'X-Admin': '' })).status, 403);
   cookie = (await call('POST', '/api/admin/login', { password: 'test-password' })).headers.get('set-cookie').split(';')[0];
   assert.equal((await call('GET', '/api/admin/state')).status, 200);

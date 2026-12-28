@@ -15,15 +15,15 @@ async function api(method, url, body) {
   try { r = await fetch('/api/admin' + url, { method, headers: { 'X-Admin': '1', ...(body && !raw ? { 'Content-Type': 'application/json' } : raw ? { 'Content-Type': 'application/octet-stream' } : {}) }, body: raw ? body : body && JSON.stringify(body) }); }
   catch { throw new Error('انقطع الاتصال بالموقع. حاول مجدداً.'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { if (j.login) login(); throw new Error(j.error || 'حدث خطأ غير متوقع'); }
+  if (!r.ok) { if (j.login) login(j.setup); throw new Error(j.error || 'حدث خطأ غير متوقع'); }
   return j;
 }
 const run = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
 const reload = async () => { S = await api('GET', '/state'); draw(); };
 
-function login() {
+function login(setup) {
   S = null; if (dlg.open) dlg.close();
-  app.innerHTML = `<form class="login" id="login"><span class="logo">QASER TECH</span><h1>لوحة التحكم</h1><label class="field">كلمة السر<input type="password" name="password" required autofocus autocomplete="current-password" dir="ltr"></label><p class="err" id="lerr" role="alert"></p><button class="btn primary">دخول</button></form>`;
+  app.innerHTML = `<form class="login" id="login"><span class="logo">QASER TECH</span><h1>${setup ? 'أهلاً بك' : 'لوحة التحكم'}</h1><label class="field">${setup ? 'اختر كلمة سر للوحة التحكم' : 'كلمة السر'}<input type="password" name="password" required autofocus${setup ? ' minlength="6" data-setup' : ''} autocomplete="${setup ? 'new' : 'current'}-password" dir="ltr">${setup ? '<small>6 أحرف أو أكثر. احفظها، ستدخل بها في المرات القادمة.</small>' : ''}</label><p class="err" id="lerr" role="alert"></p><button class="btn primary">${setup ? 'ابدأ' : 'دخول'}</button></form>`;
 }
 const TABS = [['import', 'رفع ملف Excel'], ['products', 'اللابتوبات'], ['photos', 'الصور'], ['settings', 'معلومات المتجر']];
 function draw() {
@@ -147,7 +147,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'pq') { q = e.ta
 document.addEventListener('submit', run(async (e) => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries([...new FormData(f)].filter(([, x]) => typeof x === 'string'));
-  if (f.id === 'login') { try { await api('POST', '/login', v); await reload(); } catch (err) { const l = $('#lerr'); if (l) l.textContent = err.message; else throw err; } }
+  if (f.id === 'login') { try { await api('POST', $('[data-setup]') ? '/setup' : '/login', v); await reload(); } catch (err) { const l = $('#lerr'); if (l) l.textContent = err.message; else throw err; } }
   else if (f.id === 'phkey') { H = await api('PUT', '/photos/key', v); photoView(); toast('حُفظ المفتاح وبدأ البحث'); }
   else if (f.id === 'set') { S.settings = await api('PUT', '/settings', v); drawSettings(); toast('حُفظت المعلومات'); }
   else if (f.id === 'ed') {
