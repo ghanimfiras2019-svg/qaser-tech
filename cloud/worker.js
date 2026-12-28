@@ -6,8 +6,9 @@ import normalize from '../lib/normalize.js';
 import keys from '../lib/keys.js';
 import shop from '../lib/settings.js';
 import photoRank from '../lib/photo-rank.js';
+import photoPicks from '../lib/photo-picks.js';
 
-const { FIELDS, FIELD_IDS } = fieldsLib, { derive, tidy, parsePrice, parseStock } = normalize, { keyOf, idOf } = keys, { rank, queryOf } = photoRank;
+const { FIELDS, FIELD_IDS } = fieldsLib, { derive, tidy, parsePrice, parseStock } = normalize, { keyOf, idOf } = keys, { choices, queryOf } = photoRank, PICKS_ALL = photoPicks.PICKS;
 const { SETTINGS, complete } = shop;
 const fields = FIELDS.map(({ id, ar, en }) => ({ id, ar, en }));
 const DAY = 864e5;
@@ -131,9 +132,36 @@ async function plan(env, s) {
   const pause = JSON.parse(await get(env.DB, 'pause') || 'null');
   return { known, need, todo: need.filter((q) => !known.has(q) || known.get(q).todo), key: await serperKey(env), error: pause && pause.until > Date.now() ? pause.m : '' };
 }
+// Puts the hand-checked photos in place of automatic ones, once each: what the owner changes afterwards stays.
+async function usePicks(env, s) {
+  const PICKS = env.PICKS ? JSON.parse(env.PICKS) : PICKS_ALL; // replaced in tests
+  const db = env.DB, todo = [...new Set(s.products.filter((p) => !p.image || p.imageAuto).map(queryOf))].filter((q) => PICKS[q]);
+  if (!todo.length) return false;
+  // Only after the search: a new model gets its checked photo there, along with others to choose from.
+  const searched = new Set((await db.prepare('SELECT q FROM photos').all()).results.map((r) => r.q));
+  const done = JSON.parse(await get(db, 'picks') || '{}'), left = todo.filter((q) => searched.has(q) && done[q] !== PICKS[q] && !(done[q] >= 3)).slice(0, 4), found = new Map();
+  if (!left.length) return false;
+  const now = Date.now(), lock = await db.prepare('UPDATE kv SET v = ? WHERE k = \'lock\' AND CAST(v AS INTEGER) < ?').bind(String(now + 9e4), now).run();
+  if (!lock.meta.changes) return false; // a search is running: next minute
+  try {
+    for (const q of left) {
+      const r = await db.prepare('SELECT * FROM photos WHERE q = ?').bind(q).first(), old = JSON.parse(r.list);
+      if (r.off || old.some((x) => x.url === PICKS[q])) { done[q] = PICKS[q]; continue; }
+      const e = { list: [{ url: PICKS[q], page: '' }, ...old.filter((x) => x.url !== PICKS[q])], next: 0 };
+      await take(env, e, 1);
+      if (!e.image) { done[q] = (Number(done[q]) || 0) + 1; continue; }
+      await savePhoto(db, q, e); found.set(q, e.image); done[q] = PICKS[q];
+    }
+    if (found.size) await apply(db, found);
+    await set(db, 'picks', JSON.stringify(done));
+  } finally { await set(db, 'lock', '0'); }
+  return true;
+}
 // One small step: a few models each time, called every minute and while the owner watches the photos tab.
 async function tick(env) {
-  const db = env.DB, s = await state(db), now = Date.now();
+  const db = env.DB, now = Date.now();
+  let s = await state(db);
+  if (await usePicks(env, s)) s = await state(db);
   if (!s.products.some((p) => !p.image)) return;
   const { known, need, todo, key, error } = await plan(env, s);
   const found = new Map(need.filter((q) => known.get(q)?.image).map((q) => [q, known.get(q).image]));
@@ -144,7 +172,7 @@ async function tick(env) {
         const about = new Map(s.products.map((p) => [queryOf(p), p]));
         await Promise.all(todo.slice(0, 4).map(async (q) => {
           const more = known.get(q)?.todo === 2;
-          const e = more ? { list: JSON.parse((await db.prepare('SELECT list FROM photos WHERE q = ?').bind(q).first()).list), next: known.get(q).next } : { list: rank(about.get(q), await search(env, key, q)), next: 0 };
+          const e = more ? { list: JSON.parse((await db.prepare('SELECT list FROM photos WHERE q = ?').bind(q).first()).list), next: known.get(q).next } : { list: choices(about.get(q), await search(env, key, q)), next: 0 };
           await take(env, e, 5);
           await savePhoto(db, q, e);
           if (e.image) found.set(q, e.image);

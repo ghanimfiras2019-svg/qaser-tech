@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PORT = 8791, STUB = 8792, base = `http://127.0.0.1:${PORT}`;
 const PNG = Buffer.concat([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'), Buffer.alloc(5000)]);
-let dev, stub, cookie = '', searches = 0, hits = 0, mode = 'ok', log = '';
+let dev, stub, cookie = '', searches = 0, picked = 0, hits = 0, mode = 'ok', log = '';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = async (method, url, body, h = {}) => {
   const raw = Buffer.isBuffer(body);
@@ -22,12 +22,13 @@ test.before(async () => {
       const t = JSON.parse(b).q.replace(' laptop', '');
       r.end(JSON.stringify({ images: /V510/.test(t) ? [] : [0, 1, 2].map((n) => ({ title: t, imageUrl: `http://127.0.0.1:${STUB}/${n}.png`, link: 'https://shop.com/p', domain: 'shop.com', imageWidth: 900, imageHeight: 700 })) }));
     }); return; }
+    if (q.url === '/pick.png') picked++;
     if (q.url === '/0.png') { r.writeHead(403); return r.end(); }
     r.end(PNG);
   }).listen(STUB);
   const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
   for (const k of Object.keys(env)) if (/_proxy$/i.test(k)) delete env[k];
-  dev = spawn(path.join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--port', PORT, '--ip', '127.0.0.1', '--persist-to', fs.mkdtempSync(path.join(os.tmpdir(), 'qtc-')), '--test-scheduled', '--var', `SERPER_URL:http://127.0.0.1:${STUB}/`], { cwd: ROOT, env, detached: true });
+  dev = spawn(path.join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--port', PORT, '--ip', '127.0.0.1', '--persist-to', fs.mkdtempSync(path.join(os.tmpdir(), 'qtc-')), '--test-scheduled', '--var', `SERPER_URL:http://127.0.0.1:${STUB}/`, '--var', `PICKS:${JSON.stringify({ 'Dell 3400 laptop': `http://127.0.0.1:${STUB}/pick.png` })}`], { cwd: ROOT, env, detached: true });
   dev.stdout.on('data', (d) => { log += d; }); dev.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 120; i++) { if (await fetch(base + '/api/catalog').then((r) => r.ok, () => false)) return; await wait(250); }
   throw new Error(log);
@@ -128,6 +129,12 @@ test('photos fill in by themselves from the timer, survive edits at the same tim
   assert.deepEqual([...new Set(products.filter((p) => !p.image).map((p) => p.model))], ['V510']);
   assert.equal((await fetch(base + products[0].image)).status, 200);
   assert.doesNotMatch(JSON.stringify((await call('GET', '/api/catalog')).json) + JSON.stringify(o), /kkkkkk/);
+  const picks = async () => (await call('GET', '/api/admin/photos')).json.models.find((m) => m.name === 'Dell 3400');
+  for (let i = 0; i < 20 && (await picks()).page; i++) { await fetch(base + '/__scheduled'); await wait(150); }
+  assert.equal((await picks()).page, '', 'the checked photo replaces the one the search found');
+  const old = products.find((p) => p.model === '3400');
+  await call('POST', `/api/admin/products/${old.id}/photo-next`); await fetch(base + '/__scheduled'); await wait(300);
+  assert.equal((await picks()).page, 'https://shop.com/p', 'the owner has the last word'); assert.equal(picked, 1);
   const [a, twin] = products.filter((p) => p.model === '3330');
   await call('POST', `/api/admin/products/${twin.id}/image`, PNG);
   assert.equal((await call('POST', `/api/admin/products/${a.id}/photo-next`)).status, 200);
