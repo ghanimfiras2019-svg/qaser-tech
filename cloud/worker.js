@@ -79,12 +79,14 @@ const readJson = async (req, limit = 3e6) => { try { return JSON.parse(new TextD
 /* ---------- automatic photos ---------- */
 class Pause extends Error { constructor(m, wait) { super(m); this.wait = wait; } }
 const serperKey = async (env) => env.SERPER_API_KEY || get(env.DB, 'serper');
-async function search(env, key, q) {
+async function search(env, key, q, tries = 3) {
   const r = await fetch(env.SERPER_URL || 'https://google.serper.dev/images', { method: 'POST', headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ q, num: 20 }), signal: AbortSignal.timeout(15000) }).catch(() => null);
   if (!r) throw new Pause('تعذّر الاتصال بخدمة البحث. سيعيد الموقع المحاولة وحده.', 6e5);
   if (r.ok) return (await r.json()).images || [];
   const t = await r.text();
   if (/credit/i.test(t)) throw new Pause('انتهى رصيد البحث في Serper. اشحنه ثم اضغط «ابحث الآن».', DAY);
+  // Serper allows 5 searches a second: wait a moment rather than give up.
+  if (r.status === 429 && tries) { await new Promise((ok) => setTimeout(ok, 1100 + Math.random() * 900)); return search(env, key, q, tries - 1); }
   if (r.status === 401 || r.status === 403) throw new Pause('مفتاح Serper غير صحيح. انسخه مجدداً من حسابك.', 30 * DAY);
   throw new Pause('خدمة البحث مشغولة. سيعيد الموقع المحاولة وحده.', 6e5);
 }

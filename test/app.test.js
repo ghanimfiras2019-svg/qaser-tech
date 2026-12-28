@@ -131,6 +131,12 @@ test('photo choice: right model only, no parts, stock sites or sibling lines', (
   assert.deepEqual(top({ brand: 'HP', model: 'ZBook 15 G3' }, [im('HP ZBook Studio 15 G3'), im('HP ZBook 15 G5'), im('Battery for HP ZBook 15 G3'), im('HP ZBook 15 G3 Mobile Workstation'), im('HP ZBook 15 G3', 'alamy.com'), im('HP ZBook 15 G3 small', 'x.com', 200, 150)]), ['HP ZBook 15 G3 Mobile Workstation', 'HP ZBook Studio 15 G3']);
   assert.deepEqual(top({ brand: 'Lenovo', model: 'ThinkPad L15 G3' }, [im('Lenovo ThinkPad L15 Gen 3'), im('Lenovo ThinkPad L15 Gen 1')]), ['Lenovo ThinkPad L15 Gen 3']);
   assert.equal(top({ brand: 'Dell', model: '5420' }, [im('Dell Precision 5420'), im('Dell Latitude 5420')])[0], 'Dell Latitude 5420');
+  assert.equal(top({ brand: 'Dell', model: '3510', cpu: 'Core i5 10th Gen' }, [im('Vostro 3510 Laptop', 'dell.com'), im('Dell Latitude 3510')])[0], 'Dell Latitude 3510');
+  assert.deepEqual(top({ brand: 'Dell', model: '5540', cpu: 'Core i5 4th Gen' }, [im('Dell Latitude 5540'), im('Dell Latitude E5540')]), ['Dell Latitude E5540']);
+  assert.deepEqual(top({ brand: 'Dell', model: '3595', cpu: 'AMD A9' }, [im('Dell Inspiron 3595')]), ['Dell Inspiron 3595']);
+  assert.equal(top({ brand: 'Lenovo', model: 'ThinkPad T14', cpu: 'Core i7 10th Gen' }, [im('ThinkPad T14 Gen 7', 'lenovo.com'), im('Lenovo ThinkPad T14')])[0], 'Lenovo ThinkPad T14');
+  assert.equal(top({ brand: 'HP', model: 'ZBook Studio 15 G3' }, [im('HP ZBook 15 G3'), im('HP ZBook Studio G3')])[0], 'HP ZBook Studio G3');
+  assert.equal(top({ brand: 'Lenovo', model: 'ThinkPad X1 Carbon', cpu: 'Core i7 8th Gen' }, [im('Lenovo X1 Carbon Gen 13'), im('Lenovo ThinkPad X1 Carbon (6th Gen)')])[0], 'Lenovo ThinkPad X1 Carbon (6th Gen)');
 });
 test('photo download refuses internal addresses', async () => {
   const { download } = require('../lib/photos');

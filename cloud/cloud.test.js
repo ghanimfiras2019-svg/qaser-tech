@@ -4,18 +4,19 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PORT = 8791, STUB = 8792, base = `http://127.0.0.1:${PORT}`;
 const PNG = Buffer.concat([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'), Buffer.alloc(5000)]);
-let dev, stub, cookie = '', searches = 0, mode = 'ok', log = '';
+let dev, stub, cookie = '', searches = 0, hits = 0, mode = 'ok', log = '';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = async (method, url, body, h = {}) => {
   const raw = Buffer.isBuffer(body);
   const r = await fetch(base + url, { method, headers: { 'X-Admin': '1', cookie, 'Content-Type': 'application/json', ...h }, body: raw ? body : body && JSON.stringify(body) });
   return { status: r.status, headers: r.headers, json: await r.json().catch(() => null) };
 };
-const settle = async () => { for (let i = 0; i < 200; i++) { const p = (await call('GET', '/api/admin/photos')).json; if (!p.running) return p; await wait(60); } throw new Error('photos never settled'); };
+const settle = async () => { for (let i = 0; i < 500; i++) { const p = (await call('GET', '/api/admin/photos')).json; if (!p.running) return p; await wait(60); } throw new Error('photos never settled'); };
 
 test.before(async () => {
   stub = http.createServer((q, r) => {
     if (q.method === 'POST') { let b = ''; q.on('data', (c) => { b += c; }).on('end', () => {
+      if (mode === 'ok' && !(++hits % 9)) { r.writeHead(429); return r.end('{"message":"Rate limit exceeded"}'); }
       searches++;
       if (mode === 'credit') { r.writeHead(400); return r.end('{"message":"Not enough credits"}'); }
       const t = JSON.parse(b).q.replace(' laptop', '');
