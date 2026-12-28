@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: qaser-tech
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/catalog
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
