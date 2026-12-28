@@ -320,7 +320,7 @@ async function page(env, url) {
   const c = JSON.parse(await catalog(env.DB)), p = id && c.products.find((x) => x.id === id);
   const title = p ? `${p.brand} ${p.model} | قصر التقنيات` : 'قصر التقنيات | QASR AL-TAQANIYAT';
   const desc = p ? [p.cpu, p.ram, p.storage, p.gpu, p.price && `${p.price} ${c.settings.currency}`].filter(Boolean).join(' · ') : (c.settings.taglineAr || 'كل اللابتوبات المتوفرة لدينا بمواصفاتها وأسعارها.');
-  const img = p && p.image ? new URL(p.image, url).href : '';
+  const img = p ? p.image && new URL(p.image, url).href : new URL('/img/icon-512.png', url).href;
   const meta = `<title>${html(title)}</title>\n<meta name="description" content="${html(desc)}">\n<meta property="og:title" content="${html(title)}">\n<meta property="og:description" content="${html(desc)}">${img ? `\n<meta property="og:image" content="${html(img)}">` : ''}`;
   return new Response(shell.replace(/<title>.*<\/title>/, () => meta), { status: id && !p ? 404 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...HEADERS } });
 }

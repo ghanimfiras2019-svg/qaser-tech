@@ -47,6 +47,11 @@ test('opens with the shop price list; pages have titles', async () => {
   assert.equal((await fetch(base + '/laptop/none')).status, 404);
   assert.match(h.headers.get('content-security-policy'), /default-src 'self'/);
 });
+test('shared links show the logo, and the small line at the end opens the panel', async () => {
+  assert.match(await (await fetch(base + '/')).text(), /og:image" content="http[^"]+\/img\/icon-512\.png"/);
+  const { chromium } = require('playwright'), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  await p.goto(base + '/'); await p.click('.copy a'); await p.waitForSelector('#login'); assert.equal(new URL(p.url()).pathname, '/admin'); await b.close();
+});
 test('admin is closed', async () => {
   for (const [m, u] of [['GET', '/state'], ['GET', '/photos'], ['POST', '/import'], ['POST', '/images'], ['PUT', '/photos/key'], ['PUT', '/settings'], ['PUT', '/password']]) assert.equal((await call(m, '/api/admin' + u, m === 'GET' ? undefined : {})).status, 401, u);
   assert.equal((await call('GET', '/api/admin/state', undefined, { cookie: `qt=${Date.now() + 1e6}.${'a'.repeat(64)}` })).status, 401);

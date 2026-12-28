@@ -160,6 +160,8 @@ img,svg{max-width:100%}
 
 .foot{background:var(--ink);color:#fff;padding-block:40px}
 .foot .wrap{display:flex;flex-wrap:wrap;gap:24px 56px;align-items:center}
+.foot .copy{margin:28px 0 0;text-align:center;font-size:12px;color:#8d97ab}
+.copy a{display:inline-block;padding:12px 16px;text-decoration:none}
 .foot h2{font-size:22px;margin-bottom:12px}
 .foot p{margin-top:16px;color:#cdd3df}
 .reach{flex:1 1 300px}

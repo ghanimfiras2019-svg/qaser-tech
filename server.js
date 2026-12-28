@@ -209,7 +209,7 @@ function page(req, res) {
   const p = req.params.id && s.products.find((x) => x.id === req.params.id && !x.hidden);
   const title = p ? `${p.brand} ${p.model} | قصر التقنيات` : 'قصر التقنيات | QASR AL-TAQANIYAT';
   const desc = p ? [p.cpu, p.ram, p.storage, p.gpu, p.price && `${p.price} ${s.settings.currency}`].filter(Boolean).join(' · ') : (s.settings.taglineAr || 'كل اللابتوبات المتوفرة لدينا بمواصفاتها وأسعارها.');
-  const img = p && p.image ? (p.image.startsWith('/') ? `${req.protocol}://${req.get('host')}${p.image}` : p.image) : '';
+  const pic = p ? p.image : '/img/icon-512.png', img = pic && pic.startsWith('/') ? `${req.protocol}://${req.get('host')}${pic}` : pic;
   const meta = `<title>${html(title)}</title>\n<meta name="description" content="${html(desc)}">\n<meta property="og:title" content="${html(title)}">\n<meta property="og:description" content="${html(desc)}">${img ? `\n<meta property="og:image" content="${html(img)}">` : ''}`;
   res.status(req.params.id && !p ? 404 : 200).set('Cache-Control', 'no-cache').type('html').send(shell.replace(/<title>.*<\/title>/, () => meta));
 }

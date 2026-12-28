@@ -158,7 +158,7 @@ function frame(main, own) {
 <main>${main}</main>
 <footer class="foot" id="contact"><div class="wrap"><img class="badge" src="${ASSET}img/logo.webp" alt="${t.name}" width="180" height="180" loading="lazy"><div class="reach"><h2>${t.contactUs}</h2><ul>
 ${wa ? big(wa, I.chat, t.wa, b('+' + s.whatsapp)) : ''}${s.phone ? big(tel(), I.phone, t.call, b(s.phone), false) : ''}${fbUrl() ? big(fbUrl(), I.fb, t.fb) : ''}${/^https?:\/\//i.test(s.instagram) ? big(s.instagram, I.chat, 'Instagram') : ''}${addr ? big('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.address || addr), I.pin, esc(addr), t.map) : ''}</ul>
-${s.email || s.hours ? `<p>${[s.email && `<a href="mailto:${esc(s.email)}">${b(s.email)}</a>`, s.hours && `${t.hours}: ${esc(s.hours)}`].filter(Boolean).join('<br>')}</p>` : ''}</div></div></footer>
+${s.email || s.hours ? `<p>${[s.email && `<a href="mailto:${esc(s.email)}">${b(s.email)}</a>`, s.hours && `${t.hours}: ${esc(s.hours)}`].filter(Boolean).join('<br>')}</p>` : ''}</div></div><p class="copy"><a href="/admin" rel="nofollow">© ${new Date().getFullYear()} ${t.name}</a></p></footer>
 <nav class="tabs-m" aria-label="${t.name}"><a href="/" data-home${here_ === '/' ? ' aria-current="page"' : ''}>${I.shop}${t.shop}</a><button data-sheet>${I.filter}${t.filters}<i id="nfil" hidden></i></button><a href="/compare"${here_ === '/compare' ? ' aria-current="page"' : ''}>${I.compare}${t.cmp}<i id="ncmp" hidden></i></a><button data-contact>${I.chat}${t.contact}</button></nav>${own || ''}<div id="cmpbar"></div>`;
   bar();
 }
@@ -278,6 +278,7 @@ function note(m) { let n = $('.note-m'); if (!n) { n = document.createElement('d
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) sheet(false); });
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="/"]');
+  if (a?.getAttribute('href') === '/admin') return; // a page of its own
   if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
     const h = a.getAttribute('href');
