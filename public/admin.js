@@ -23,7 +23,7 @@ const reload = async () => { S = await api('GET', '/state'); draw(); };
 
 function login(setup) {
   S = null; if (dlg.open) dlg.close();
-  app.innerHTML = `<form class="login" id="login"><span class="logo"><img src="/img/mark.webp" alt="" width="36" height="36">قصر التقنيات</span><h1>${setup ? 'أهلاً بك' : 'لوحة التحكم'}</h1><label class="field">${setup ? 'اختر كلمة سر للوحة التحكم' : 'كلمة السر'}<input type="password" name="password" required autofocus${setup ? ' minlength="6" data-setup' : ''} autocomplete="${setup ? 'new' : 'current'}-password" dir="ltr">${setup ? '<small>6 أحرف أو أكثر. احفظها، ستدخل بها في المرات القادمة.</small>' : ''}</label><p class="err" id="lerr" role="alert"></p><button class="btn primary">${setup ? 'ابدأ' : 'دخول'}</button></form>`;
+  app.innerHTML = `<form class="login" id="login"><span class="logo"><img src="/img/mark.webp" alt="" width="36" height="36">قصر التقنيات</span><h1>${setup ? 'أهلاً بك' : 'لوحة التحكم'}</h1><label class="field">${setup ? 'اختر كلمة سر للوحة التحكم' : 'كلمة السر'}<input type="password" name="password" required autofocus${setup ? ' minlength="8" data-setup' : ''} autocomplete="${setup ? 'new' : 'current'}-password" dir="ltr">${setup ? '<small>8 أحرف أو أكثر. احفظها، ستدخل بها في المرات القادمة.</small>' : ''}</label><p class="err" id="lerr" role="alert"></p><button class="btn primary">${setup ? 'ابدأ' : 'دخول'}</button></form>`;
 }
 const TABS = [['import', 'رفع ملف Excel'], ['products', 'اللابتوبات'], ['photos', 'الصور'], ['settings', 'معلومات المتجر']];
 function draw() {
@@ -102,7 +102,7 @@ ${H.hasKey && !H.running && none.some((m) => !m.off) ? '<button class="btn prima
 /* ---------- settings ---------- */
 const SET = [['whatsapp', 'رقم الواتساب', 'مع رمز الدولة، مثال: 9647XXXXXXXXX. بدونه يفتح زر الطلب صفحتكم على فيسبوك.'], ['phone', 'رقم الهاتف'], ['currency', 'العملة', 'كما تظهر بجانب السعر، مثال: د.أ أو $'], ['email', 'البريد الإلكتروني'], ['address', 'العنوان'], ['addressEn', 'العنوان بالإنجليزية'], ['hours', 'ساعات العمل'], ['warrantyDays', 'أيام الضمان', 'رقم فقط، مثال: 10'], ['instagram', 'رابط Instagram'], ['facebook', 'رابط Facebook'], ['taglineAr', 'جملة تعريفية بالعربية'], ['taglineEn', 'جملة تعريفية بالإنجليزية']];
 function drawSettings() {
-  $('#panel').innerHTML = `<h1>معلومات المتجر</h1><p class="lead">تظهر في أعلى الموقع وأسفله. اترك أي خانة فارغة لإخفائها.</p><form id="set"><div class="form">${SET.map(([k, l, h]) => `<label class="field">${l}<input name="${k}" value="${esc(S.settings[k] ?? '')}" dir="auto">${h ? `<small>${h}</small>` : ''}</label>`).join('')}</div><div class="row"><button class="btn primary">حفظ</button></div></form>`;
+  $('#panel').innerHTML = `<h1>معلومات المتجر</h1><p class="lead">تظهر في أعلى الموقع وأسفله. اترك أي خانة فارغة لإخفائها.</p><form id="set"><div class="form">${SET.map(([k, l, h]) => `<label class="field">${l}<input name="${k}" value="${esc(S.settings[k] ?? '')}" dir="auto">${h ? `<small>${h}</small>` : ''}</label>`).join('')}</div><div class="row"><button class="btn primary">حفظ</button></div></form>${S.canPassword ? `<h2>كلمة السر</h2><p class="lead">لوحة التحكم لك وحدك. عند تغيير كلمة السر يخرج كل جهاز آخر كان داخلاً.</p><form id="pass"><div class="form"><label class="field">كلمة السر الحالية<input type="password" name="current" required autocomplete="current-password" dir="ltr"></label><label class="field">كلمة السر الجديدة<input type="password" name="password" required minlength="8" autocomplete="new-password" dir="ltr"><small>8 أحرف أو أكثر</small></label></div><div class="row"><button class="btn">غيّر كلمة السر</button></div></form>` : ''}`;
 }
 
 /* ---------- events ---------- */
@@ -149,6 +149,7 @@ document.addEventListener('submit', run(async (e) => {
   const f = e.target, v = Object.fromEntries([...new FormData(f)].filter(([, x]) => typeof x === 'string'));
   if (f.id === 'login') { try { await api('POST', $('[data-setup]') ? '/setup' : '/login', v); await reload(); } catch (err) { const l = $('#lerr'); if (l) l.textContent = err.message; else throw err; } }
   else if (f.id === 'phkey') { H = await api('PUT', '/photos/key', v); photoView(); toast('حُفظ المفتاح وبدأ البحث'); }
+  else if (f.id === 'pass') { await api('PUT', '/password', v); f.reset(); toast('تغيّرت كلمة السر'); }
   else if (f.id === 'set') { S.settings = await api('PUT', '/settings', v); drawSettings(); toast('حُفظت المعلومات'); }
   else if (f.id === 'ed') {
     const img = $('#edimg').files[0];

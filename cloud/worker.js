@@ -172,9 +172,20 @@ async function session(env, url) {
   const exp = String(Date.now() + 7 * DAY);
   return json({ ok: true }, 200, { 'Set-Cookie': `qt=${exp}.${await sign(env, exp)}; Path=/; Max-Age=604800; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}` });
 }
+const strong = (p) => { if (typeof p !== 'string' || p.length < 8) throw new Fail(400, 'اختر كلمة سر من 8 أحرف أو أكثر'); };
+// Sessions are signed with the password, so a new one signs every other device out.
+async function changePassword(req, env, url) {
+  if (env.ADMIN_PASSWORD) throw new Fail(400, 'كلمة السر محددة في Cloudflare، غيّرها من هناك');
+  const { current, password } = await readJson(req, 4096), old = await passwordDigest(env);
+  if (typeof current !== 'string' || !same(await digest(env, current), old)) throw new Fail(400, 'كلمة السر الحالية غير صحيحة');
+  strong(password);
+  const w = await env.DB.prepare('UPDATE kv SET v = ? WHERE k = \'password\' AND v = ?').bind(await digest(env, password), old).run();
+  if (!w.meta.changes) throw new Fail(409, 'تغيّرت كلمة السر من جهاز آخر');
+  return session(env, url);
+}
 async function setup(req, env, url) {
   const { password } = await readJson(req, 4096);
-  if (typeof password !== 'string' || password.length < 6) throw new Fail(400, 'اختر كلمة سر من 6 أحرف أو أكثر');
+  strong(password);
   const taken = new Fail(409, 'كلمة السر محددة مسبقاً. حدّث الصفحة وسجّل الدخول.');
   if (await passwordDigest(env)) throw taken;
   const w = await env.DB.prepare('INSERT OR IGNORE INTO kv (k, v) VALUES (\'password\', ?)').bind(await digest(env, password)).run();
@@ -248,7 +259,8 @@ async function admin(req, env, ctx, url) {
   if (!(await signedIn(req, env))) throw new Fail(401, 'سجّل الدخول أولاً', { login: true, setup: !(await passwordDigest(env)) });
   const work = () => ctx.waitUntil(tick(env).catch((e) => console.error(e)));
 
-  if (is('GET', '/state')) { const s = await state(db); return json({ ...s, settings: complete(s.settings), sample: false, fields, canUndo: !!(await get(db, 'previous')) }); }
+  if (is('PUT', '/password')) return changePassword(req, env, url);
+  if (is('GET', '/state')) { const s = await state(db); return json({ ...s, settings: complete(s.settings), sample: false, fields, canPassword: !env.ADMIN_PASSWORD, canUndo: !!(await get(db, 'previous')) }); }
   if (is('GET', '/template.xlsx')) { const r = await env.ASSETS.fetch(new URL('/template.xlsx', url)); return new Response(r.body, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="qaser-tech-template.xlsx"' } }); }
   if (is('POST', '/images')) { const image = await saveImage(env, await body(req, 1e7)); if (!image) throw new Fail(400, 'الصورة يجب أن تكون JPG أو PNG أو WebP'); return json({ image }); }
   if (is('POST', '/import')) { const r = await importFile(env, await readJson(req)); work(); return json(r); }

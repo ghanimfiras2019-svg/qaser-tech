@@ -48,7 +48,7 @@ test('opens with the shop price list; pages have titles', async () => {
   assert.match(h.headers.get('content-security-policy'), /default-src 'self'/);
 });
 test('admin is closed', async () => {
-  for (const [m, u] of [['GET', '/state'], ['GET', '/photos'], ['POST', '/import'], ['POST', '/images'], ['PUT', '/photos/key'], ['PUT', '/settings']]) assert.equal((await call(m, '/api/admin' + u, m === 'GET' ? undefined : {})).status, 401, u);
+  for (const [m, u] of [['GET', '/state'], ['GET', '/photos'], ['POST', '/import'], ['POST', '/images'], ['PUT', '/photos/key'], ['PUT', '/settings'], ['PUT', '/password']]) assert.equal((await call(m, '/api/admin' + u, m === 'GET' ? undefined : {})).status, 401, u);
   assert.equal((await call('GET', '/api/admin/state', undefined, { cookie: `qt=${Date.now() + 1e6}.${'a'.repeat(64)}` })).status, 401);
   assert.equal((await call('GET', '/api/admin/state')).json.setup, true);
   assert.equal((await call('POST', '/api/admin/login', { password: '' })).status, 401);
@@ -61,6 +61,20 @@ test('admin is closed', async () => {
   assert.equal((await call('POST', '/api/admin/login', { password: 'test-password' }, { 'X-Admin': '' })).status, 403);
   cookie = (await call('POST', '/api/admin/login', { password: 'test-password' })).headers.get('set-cookie').split(';')[0];
   assert.equal((await call('GET', '/api/admin/state')).status, 200);
+});
+test('changing the password signs other devices out, and only the owner can', async () => {
+  const other = (await call('POST', '/api/admin/login', { password: 'test-password' })).headers.get('set-cookie').split(';')[0], mine = cookie;
+  assert.equal((await call('PUT', '/api/admin/password', { current: 'wrong-one', password: 'new-password' })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/password', { current: 'test-password', password: 'short' })).status, 400);
+  const { chromium } = require('playwright'), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  await p.goto(base + '/admin'); await p.fill('[name=password]', 'test-password'); await p.click('.login .btn'); await p.click('[data-tab=settings]');
+  await p.fill('[name=current]', 'test-password'); await p.fill('#pass [name=password]', 'new-password'); await p.click('#pass .btn'); await p.waitForFunction(() => /تغيّرت/.test(document.querySelector('#toast').textContent));
+  await p.reload(); await p.waitForSelector('#drop'); await b.close();
+  for (const c of [other, mine]) assert.equal((await call('GET', '/api/admin/state', undefined, { cookie: c })).status, 401);
+  assert.equal((await call('POST', '/api/admin/login', { password: 'test-password' })).status, 401);
+  cookie = (await call('POST', '/api/admin/login', { password: 'new-password' })).headers.get('set-cookie').split(';')[0];
+  const back = await call('PUT', '/api/admin/password', { current: 'new-password', password: 'test-password' }); assert.equal(back.status, 200);
+  cookie = back.headers.get('set-cookie').split(';')[0];
 });
 test('owner uploads Excel and CSV in the browser, keeps ids, exports, undoes', { timeout: 60000 }, async () => {
   const { chromium } = require('playwright');
