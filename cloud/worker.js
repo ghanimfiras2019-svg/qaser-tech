@@ -41,7 +41,7 @@ const set = (db, k, v) => db.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CON
 // What visitors get, ready-made. The first read after an update fills in shop details that did not exist before.
 async function catalog(db) {
   const { pub } = await row(db, 'state', 'pub');
-  if (pub.includes('"warrantyDays"')) return pub;
+  if (pub.includes('"rev":2')) return pub;
   return publish(await change(db, (s) => ({ ...s, settings: complete(s.settings) })));
 }
 const state = async (db) => JSON.parse(await get(db, 'state'));

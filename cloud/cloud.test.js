@@ -36,7 +36,7 @@ test.after(() => { process.kill(-dev.pid, 'SIGKILL'); stub.close(); });
 
 test('shows the shop details, logo and phone icon', async () => {
   const c = await (await fetch(base + '/api/catalog')).json();
-  assert.match(c.settings.address, /الموصل/); assert.match(c.settings.facebook, /facebook\.com/); assert.equal(c.settings.warrantyDays, '10');
+  assert.match(c.settings.address, /الموصل/); assert.match(c.settings.facebook, /facebook\.com/); assert.equal(c.settings.warrantyDays, '10'); assert.equal(c.settings.whatsapp, '9647774089981');
   for (const f of ['/img/ring.webp', '/img/logo.webp', '/manifest.webmanifest']) assert.equal((await fetch(base + f, { redirect: 'manual' })).status, 200, f);
 });
 test('opens with the shop price list; pages have titles', async () => {

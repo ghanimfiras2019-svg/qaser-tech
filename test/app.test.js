@@ -101,6 +101,10 @@ test('shop details fill old blanks once; what the owner clears stays cleared', (
   const old = complete({ whatsapp: '9647700000000', address: '', taglineAr: '', currency: 'IQD' });
   assert.deepEqual([old.whatsapp, old.currency, old.address, old.warrantyDays], ['9647700000000', 'IQD', SETTINGS.address, '10']);
   assert.equal(complete({ ...old, address: '' }).address, '');
+  const { rev, ...before } = SETTINGS;
+  assert.equal(complete({ ...before, whatsapp: '', address: '' }).whatsapp, '9647774089981');
+  assert.equal(complete({ ...before, whatsapp: '', address: '' }).address, '');
+  assert.equal(complete({ ...SETTINGS, whatsapp: '' }).whatsapp, '');
 });
 test('laptop page has its own title, escaped; private files are not served', async () => {
   const p = (await call('POST', '/api/admin/products', { brand: 'X', model: '<img src=x>', price: '5' })).json;
